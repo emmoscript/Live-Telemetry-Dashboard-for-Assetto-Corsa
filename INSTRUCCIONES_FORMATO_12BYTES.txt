@@ -1,0 +1,17 @@
+INSTRUCCIONES: Formato de 12 Bytes
+
+El sistema esta recibiendo paquetes de 12 bytes con valores (1, 1, 0).
+
+PRUEBA ESTO:
+
+1. Conduce en Assetto Corsa (acelera, frena, gira)
+2. Observa si los valores en los paquetes CAMBIAN
+3. Si cambian, podemos mapearlos a telemetria
+4. Si siempre son (1, 1, 0), son paquetes keepalive
+
+El parser ya esta adaptado para manejar ambos formatos:
+- 68 bytes: formato completo
+- 12 bytes: formato basico (valores por defecto por ahora)
+
+Si los valores de 12 bytes cambian al conducir, comparte los nuevos valores
+y los mapearemos correctamente.

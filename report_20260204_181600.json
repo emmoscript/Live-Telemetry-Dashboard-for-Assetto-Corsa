@@ -1,0 +1,24 @@
+{
+  "session_id": 6,
+  "start_time": "2026-02-04 18:14:22.312205",
+  "end_time": "2026-02-04 18:16:00.974619",
+  "duration_seconds": 98.662414,
+  "duration_formatted": "1m 38s",
+  "total_packets": 20,
+  "total_alerts": 0,
+  "alerts_by_type": {},
+  "statistics": {
+    "avg_rpm": 0,
+    "max_rpm": 0,
+    "avg_speed_kmh": 0,
+    "max_speed_kmh": 0,
+    "avg_engine_temp": 0,
+    "max_engine_temp": 0
+  },
+  "recommendations": [
+    {
+      "type": "success",
+      "message": "¡Buen trabajo! No se detectaron problemas significativos en esta sesión."
+    }
+  ]
+}

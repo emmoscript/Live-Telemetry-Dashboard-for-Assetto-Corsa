@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Racing Telemetry Dashboard - Assetto Corsa</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Orbitron', monospace;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+        
+        .dashboard-container {
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(ellipse at center, #1a1a1a 0%, #000 100%);
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            grid-template-rows: auto 1fr auto;
+            gap: 10px;
+            padding: 15px;
+        }
+        
+        /* Shift Lights - Top Bar */
+        .shift-lights {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 0;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 5px;
+        }
+        
+        .shift-light {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #222;
+            border: 2px solid #333;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8);
+            transition: all 0.1s;
+        }
+        
+        .shift-light.active.green {
+            background: #0f0;
+            box-shadow: 0 0 20px #0f0, inset 0 0 20px #0f0;
+        }
+        
+        .shift-light.active.yellow {
+            background: #ff0;
+            box-shadow: 0 0 20px #ff0, inset 0 0 20px #ff0;
+        }
+        
+        .shift-light.active.orange {
+            background: #ff6600;
+            box-shadow: 0 0 20px #ff6600, inset 0 0 20px #ff6600;
+        }
+        
+        .shift-light.active.red {
+            background: #f00;
+            box-shadow: 0 0 30px #f00, inset 0 0 30px #f00;
+            animation: blink 0.3s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        /* Left Panel - Tire Temps */
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .tire-temp-panel {
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        
+        .tire-temp-panel h3 {
+            text-align: center;
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        .tire-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .tire-item {
+            text-align: center;
+        }
+        
+        .tire-label {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .tire-bar-container {
+            width: 100%;
+            height: 8px;
+            background: #222;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 5px 0;
+        }
+        
+        .tire-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #0f0 0%, #ff0 50%, #f00 100%);
+            transition: width 0.2s;
+            box-shadow: 0 0 10px currentColor;
+        }
+        
+        .tire-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #0ff;
+            text-shadow: 0 0 10px #0ff;
+        }
+        
+        /* Center Panel - Main Display */
+        .center-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+        }
+        
+        .gear-display {
+            font-size: 180px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 30px #fff, 0 0 60px #fff;
+            line-height: 1;
+            margin: -20px 0;
+        }
+        
+        .speed-display {
+            font-size: 80px;
+            font-weight: 700;
+            color: #0ff;
+            text-shadow: 0 0 20px #0ff;
+            margin-top: -30px;
+        }
+        
+        .speed-label {
+            font-size: 24px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-top: -10px;
+        }
+        
+        /* Tachometer */
+        .tachometer-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 20px 0;
+        }
+        
+        .tachometer {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        
+        .tachometer-bg {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(
+                from 0deg,
+                #0f0 0deg 120deg,
+                #ff0 120deg 180deg,
+                #f00 180deg 240deg,
+                #222 240deg 360deg
+            );
+            padding: 10px;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+        }
+        
+        .tachometer-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        .tachometer-needle {
+            position: absolute;
+            width: 4px;
+            height: 45%;
+            background: #fff;
+            transform-origin: bottom center;
+            bottom: 50%;
+            left: 50%;
+            margin-left: -2px;
+            border-radius: 2px;
+            box-shadow: 0 0 10px #fff;
+            transition: transform 0.1s ease-out;
+        }
+        
+        .tachometer-rpm {
+            font-size: 48px;
+            font-weight: 700;
+            color: #0ff;
+            text-shadow: 0 0 15px #0ff;
+            z-index: 10;
+        }
+        
+        .tachometer-label {
+            position: absolute;
+            bottom: 20px;
+            font-size: 14px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        /* Right Panel - Engine & Controls */
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .info-panel {
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 15px;
+        }
+        
+        .info-panel h3 {
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 8px 0;
+            padding: 5px 0;
+            border-bottom: 1px solid #222;
+        }
+        
+        .info-label {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .info-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #0ff;
+            text-shadow: 0 0 10px #0ff;
+        }
+        
+        .bar-indicator {
+            width: 100%;
+            height: 20px;
+            background: #222;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+            position: relative;
+        }
+        
+        .bar-fill {
+            height: 100%;
+            transition: width 0.2s;
+            border-radius: 10px;
+        }
+        
+        .bar-fill.throttle {
+            background: linear-gradient(90deg, #0f0, #ff0);
+            box-shadow: 0 0 10px #0f0;
+        }
+        
+        .bar-fill.brake {
+            background: linear-gradient(90deg, #f00, #ff6600);
+            box-shadow: 0 0 10px #f00;
+        }
+        
+        .chart-container-small {
+            position: relative;
+            height: 150px;
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        /* Bottom Bar */
+        .bottom-bar {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 5px;
+            padding: 10px;
+        }
+        
+        .bottom-item {
+            text-align: center;
+        }
+        
+        .bottom-label {
+            font-size: 10px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .bottom-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #0ff;
+            text-shadow: 0 0 10px #0ff;
+        }
+        
+        /* Connection Status */
+        .connection-status {
+            position: fixed;
+            bottom: 10px;
+            right: 10px;
+            padding: 8px 15px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        
+        .connection-status.connected {
+            background: rgba(0, 255, 0, 0.3);
+            color: #0f0;
+            box-shadow: 0 0 10px #0f0;
+        }
+        
+        .connection-status.disconnected {
+            background: rgba(255, 0, 0, 0.3);
+            color: #f00;
+            box-shadow: 0 0 10px #f00;
+        }
+        
+        /* Alert Container */
+        .alert-container {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 1000;
+            max-width: 350px;
+        }
+        
+        .alert {
+            background: rgba(255, 0, 0, 0.9);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-weight: 700;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.8);
+            animation: slideIn 0.3s ease-out;
+            border: 2px solid #f00;
+        }
+        
+        .alert.P2 {
+            background: rgba(255, 165, 0, 0.9);
+            box-shadow: 0 0 20px rgba(255, 165, 0, 0.8);
+            border-color: #ff6600;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Shift Lights -->
+        <div class="shift-lights" id="shift-lights">
+            <div class="shift-light" id="light-1"></div>
+            <div class="shift-light" id="light-2"></div>
+            <div class="shift-light" id="light-3"></div>
+            <div class="shift-light" id="light-4"></div>
+            <div class="shift-light" id="light-5"></div>
+            <div class="shift-light" id="light-6"></div>
+            <div class="shift-light" id="light-7"></div>
+            <div class="shift-light" id="light-8"></div>
+        </div>
+        
+        <!-- Left Panel - Tire Temperatures -->
+        <div class="left-panel">
+            <div class="tire-temp-panel">
+                <h3>Tire Temperature</h3>
+                <div class="tire-grid">
+                    <div class="tire-item">
+                        <div class="tire-label">FL</div>
+                        <div class="tire-bar-container">
+                            <div class="tire-bar" id="tire-bar-fl" style="width: 0%"></div>
+                        </div>
+                        <div class="tire-value" id="tire-fl">0°</div>
+                    </div>
+                    <div class="tire-item">
+                        <div class="tire-label">FR</div>
+                        <div class="tire-bar-container">
+                            <div class="tire-bar" id="tire-bar-fr" style="width: 0%"></div>
+                        </div>
+                        <div class="tire-value" id="tire-fr">0°</div>
+                    </div>
+                    <div class="tire-item">
+                        <div class="tire-label">RL</div>
+                        <div class="tire-bar-container">
+                            <div class="tire-bar" id="tire-bar-rl" style="width: 0%"></div>
+                        </div>
+                        <div class="tire-value" id="tire-rl">0°</div>
+                    </div>
+                    <div class="tire-item">
+                        <div class="tire-label">RR</div>
+                        <div class="tire-bar-container">
+                            <div class="tire-bar" id="tire-bar-rr" style="width: 0%"></div>
+                        </div>
+                        <div class="tire-value" id="tire-rr">0°</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Brake Temperature</h3>
+                <div class="info-item">
+                    <span class="info-label">FL</span>
+                    <span class="info-value" id="brake-fl">0°</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">FR</span>
+                    <span class="info-value" id="brake-fr">0°</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">RL</span>
+                    <span class="info-value" id="brake-rl">0°</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">RR</span>
+                    <span class="info-value" id="brake-rr">0°</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Center Panel - Main Display -->
+        <div class="center-panel">
+            <div class="gear-display" id="gear-display">N</div>
+            <div class="speed-display" id="speed-display">0</div>
+            <div class="speed-label">km/h</div>
+            
+            <div class="tachometer-container">
+                <div class="tachometer">
+                    <div class="tachometer-bg">
+                        <div class="tachometer-inner">
+                            <div class="tachometer-needle" id="tachometer-needle"></div>
+                            <div class="tachometer-rpm" id="tachometer-rpm">0</div>
+                            <div class="tachometer-label">RPM</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Panel - Engine & Controls -->
+        <div class="right-panel">
+            <div class="info-panel">
+                <h3>Engine</h3>
+                <div class="info-item">
+                    <span class="info-label">Temperature</span>
+                    <span class="info-value" id="engine-temp">0°</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">RPM</span>
+                    <span class="info-value" id="rpm-value">0</span>
+                </div>
+            </div>
+            
+            <!-- Throttle/Brake Graph -->
+            <div class="info-panel" style="min-height: 200px;">
+                <h3>Throttle / Brake</h3>
+                <div class="chart-container-small">
+                    <canvas id="throttle-brake-chart"></canvas>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Throttle</h3>
+                <div class="info-item">
+                    <span class="info-value" id="throttle-value">0%</span>
+                </div>
+                <div class="bar-indicator">
+                    <div class="bar-fill throttle" id="throttle-bar" style="width: 0%"></div>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Brake</h3>
+                <div class="info-item">
+                    <span class="info-value" id="brake-value">0%</span>
+                </div>
+                <div class="bar-indicator">
+                    <div class="bar-fill brake" id="brake-bar" style="width: 0%"></div>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Tire Slip</h3>
+                <div class="info-item">
+                    <span class="info-label">FL</span>
+                    <span class="info-value" id="slip-fl">0.000</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">FR</span>
+                    <span class="info-value" id="slip-fr">0.000</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">RL</span>
+                    <span class="info-value" id="slip-rl">0.000</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">RR</span>
+                    <span class="info-value" id="slip-rr">0.000</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Bottom Bar -->
+        <div class="bottom-bar">
+            <div class="bottom-item">
+                <div class="bottom-label">Engine Temp</div>
+                <div class="bottom-value" id="bottom-engine-temp">0°</div>
+            </div>
+            <div class="bottom-item">
+                <div class="bottom-label">Throttle</div>
+                <div class="bottom-value" id="bottom-throttle">0%</div>
+            </div>
+            <div class="bottom-item">
+                <div class="bottom-label">Brake</div>
+                <div class="bottom-value" id="bottom-brake">0%</div>
+            </div>
+            <div class="bottom-item">
+                <div class="bottom-label">Clutch</div>
+                <div class="bottom-value" id="bottom-clutch">0%</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="alert-container" id="alert-container"></div>
+    
+    <div class="connection-status disconnected" id="connection-status">
+        Disconnected
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const socket = io();
+        const MAX_RPM = 15000;
+        
+        // Throttle/Brake Chart
+        const throttleBrakeCtx = document.getElementById('throttle-brake-chart').getContext('2d');
+        const throttleBrakeChart = new Chart(throttleBrakeCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Throttle',
+                        data: [],
+                        borderColor: '#0f0',
+                        backgroundColor: 'rgba(0, 255, 0, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 0
+                    },
+                    {
+                        label: 'Brake',
+                        data: [],
+                        borderColor: '#f00',
+                        backgroundColor: 'rgba(255, 0, 0, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        labels: {
+                            color: '#888',
+                            font: {
+                                family: 'Orbitron',
+                                size: 10
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        display: false,
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        }
+                    },
+                    y: {
+                        min: 0,
+                        max: 100,
+                        ticks: {
+                            color: '#888',
+                            font: {
+                                family: 'Orbitron',
+                                size: 10
+                            },
+                            stepSize: 25
+                        },
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        }
+                    }
+                },
+                interaction: {
+                    intersect: false
+                }
+            }
+        });
+        
+        // Update throttle/brake chart
+        function updateThrottleBrakeChart(throttle, brake) {
+            const throttlePercent = throttle * 100;
+            const brakePercent = brake * 100;
+            const now = new Date().toLocaleTimeString();
+            
+            throttleBrakeChart.data.labels.push(now);
+            throttleBrakeChart.data.datasets[0].data.push(throttlePercent);
+            throttleBrakeChart.data.datasets[1].data.push(brakePercent);
+            
+            // Keep last 30 data points
+            if (throttleBrakeChart.data.labels.length > 30) {
+                throttleBrakeChart.data.labels.shift();
+                throttleBrakeChart.data.datasets[0].data.shift();
+                throttleBrakeChart.data.datasets[1].data.shift();
+            }
+            
+            throttleBrakeChart.update('none');
+        }
+        
+        // Update shift lights based on RPM
+        function updateShiftLights(rpm) {
+            const rpmPercent = rpm / MAX_RPM;
+            const lights = document.querySelectorAll('.shift-light');
+            
+            lights.forEach((light, index) => {
+                light.classList.remove('active', 'green', 'yellow', 'orange', 'red');
+                
+                const threshold = (index + 1) / lights.length;
+                
+                if (rpmPercent >= threshold) {
+                    light.classList.add('active');
+                    if (index < 3) {
+                        light.classList.add('green');
+                    } else if (index < 5) {
+                        light.classList.add('yellow');
+                    } else if (index < 7) {
+                        light.classList.add('orange');
+                    } else {
+                        light.classList.add('red');
+                    }
+                }
+            });
+        }
+        
+        // Update tachometer
+        function updateTachometer(rpm) {
+            const rpmPercent = Math.min(rpm / MAX_RPM, 1);
+            const angle = rpmPercent * 240 - 120; // -120 to 120 degrees
+            const needle = document.getElementById('tachometer-needle');
+            needle.style.transform = `rotate(${angle}deg)`;
+            
+            document.getElementById('tachometer-rpm').textContent = rpm;
+        }
+        
+        // Update tire temperatures
+        function updateTireTemps(temps) {
+            const maxTemp = 300; // Maximum temperature for scaling
+            const tireIds = ['fl', 'fr', 'rl', 'rr'];
+            
+            temps.forEach((temp, index) => {
+                const id = tireIds[index];
+                const percent = Math.min((temp / maxTemp) * 100, 100);
+                
+                document.getElementById(`tire-${id}`).textContent = Math.round(temp) + '°';
+                document.getElementById(`tire-bar-${id}`).style.width = percent + '%';
+            });
+        }
+        
+        // Format gear
+        function formatGear(gear) {
+            if (gear === 0) return 'N';
+            if (gear === -1) return 'R';
+            return gear.toString();
+        }
+        
+        // Show alert
+        function showAlert(alert) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert ${alert.type}`;
+            alertDiv.textContent = alert.message;
+            document.getElementById('alert-container').appendChild(alertDiv);
+            
+            setTimeout(() => {
+                alertDiv.style.animation = 'slideIn 0.3s ease-out reverse';
+                setTimeout(() => alertDiv.remove(), 300);
+            }, 5000);
+        }
+        
+        // Socket.IO events
+        socket.on('connect', () => {
+            document.getElementById('connection-status').textContent = 'Connected';
+            document.getElementById('connection-status').className = 'connection-status connected';
+        });
+        
+        socket.on('disconnect', () => {
+            document.getElementById('connection-status').textContent = 'Disconnected';
+            document.getElementById('connection-status').className = 'connection-status disconnected';
+        });
+        
+        socket.on('telemetry_update', (data) => {
+            // Main displays
+            document.getElementById('gear-display').textContent = formatGear(data.gear);
+            document.getElementById('speed-display').textContent = Math.round(data.speed_kmh);
+            
+            // Tachometer
+            updateTachometer(data.rpm);
+            updateShiftLights(data.rpm);
+            
+            // Engine
+            document.getElementById('rpm-value').textContent = data.rpm;
+            document.getElementById('engine-temp').textContent = Math.round(data.engine_temp) + '°';
+            document.getElementById('bottom-engine-temp').textContent = Math.round(data.engine_temp) + '°';
+            
+            // Controls
+            const throttlePercent = Math.round(data.throttle * 100);
+            const brakePercent = Math.round(data.brake * 100);
+            const clutchPercent = Math.round(data.clutch * 100);
+            
+            document.getElementById('throttle-value').textContent = throttlePercent + '%';
+            document.getElementById('brake-value').textContent = brakePercent + '%';
+            document.getElementById('bottom-throttle').textContent = throttlePercent + '%';
+            document.getElementById('bottom-brake').textContent = brakePercent + '%';
+            document.getElementById('bottom-clutch').textContent = clutchPercent + '%';
+            
+            document.getElementById('throttle-bar').style.width = throttlePercent + '%';
+            document.getElementById('brake-bar').style.width = brakePercent + '%';
+            
+            // Update throttle/brake chart
+            updateThrottleBrakeChart(data.throttle, data.brake);
+            
+            // Brake temperatures
+            document.getElementById('brake-fl').textContent = Math.round(data.brake_temp[0]) + '°';
+            document.getElementById('brake-fr').textContent = Math.round(data.brake_temp[1]) + '°';
+            document.getElementById('brake-rl').textContent = Math.round(data.brake_temp[2]) + '°';
+            document.getElementById('brake-rr').textContent = Math.round(data.brake_temp[3]) + '°';
+            
+            // Tire temperatures (using brake temps as proxy for now)
+            updateTireTemps(data.brake_temp);
+            
+            // Tire slip
+            document.getElementById('slip-fl').textContent = data.tire_slip[0].toFixed(3);
+            document.getElementById('slip-fr').textContent = data.tire_slip[1].toFixed(3);
+            document.getElementById('slip-rl').textContent = data.tire_slip[2].toFixed(3);
+            document.getElementById('slip-rr').textContent = data.tire_slip[3].toFixed(3);
+        });
+        
+        socket.on('alert', (alert) => {
+            showAlert(alert);
+        });
+    </script>
+</body>
+</html>

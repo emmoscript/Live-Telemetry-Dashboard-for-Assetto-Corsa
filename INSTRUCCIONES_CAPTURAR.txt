@@ -1,0 +1,22 @@
+INSTRUCCIONES PARA CAPTURAR PAQUETES
+
+1. DETEN cualquier script Python que este usando el puerto 9996
+   (test_udp.py, capturar_todos_paquetes.py, etc.)
+
+2. Ejecuta:
+   python capturar_todos_paquetes_v2.py
+
+3. Abre Assetto Corsa
+
+4. En SimHub, presiona "Launch game"
+
+5. Entra a una sesion en AC (Practice, Race, etc.)
+
+6. CONDUCE (acelera, frena, gira)
+
+7. Observa la salida del script
+
+El script mostrara:
+- Todos los tamaños de paquetes diferentes que reciba
+- Si encuentra paquetes de 68 bytes o mayores, mostrara los datos
+- Un resumen al final con la distribucion de tamaños
