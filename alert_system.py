@@ -1,79 +1,66 @@
 """
-Alert System - Componente Soft Real-Time
-Maneja alertas priorizadas con filtro anti-spam
+Sistema de alertas - Cola priorizada y envío al dashboard.
 """
 
-import threading
 import time
-from collections import deque
-from config import ALERT_COOLDOWN, PRIORITY_ALERT_SYSTEM
+import queue
+from dataclasses import dataclass, field
+from config import ALERT_COOLDOWN
+
+
+@dataclass(order=True)
+class PrioritizedAlert:
+    priority: int
+    timestamp: float = field(compare=False)
+    data: dict = field(compare=False)
+
 
 class AlertSystem:
-    """Sistema de alertas con cola priorizada y anti-spam"""
-    
     def __init__(self):
-        self.alert_queue = deque()  # Cola de alertas
-        self.last_alert_time = {}  # Última vez que se mostró cada tipo de alerta
+        self.dashboard = None
         self.running = False
-        self.dashboard = None  # Se establece desde Dashboard
-        self.alert_history = []  # Historial para reportes
-        
+        self.alert_queue = queue.PriorityQueue(maxsize=10)
+        self.alert_history = []
+        self._last_alert_time = {}
+        self._last_alert_msg = {}
+
     def set_dashboard(self, dashboard):
-        """Establece referencia al dashboard"""
         self.dashboard = dashboard
-    
-    def add_alert(self, alert):
-        """Agrega una alerta a la cola priorizada"""
-        # Insertar según prioridad (menor número = mayor prioridad)
-        inserted = False
-        for i, existing_alert in enumerate(self.alert_queue):
-            if alert['priority'] < existing_alert['priority']:
-                self.alert_queue.insert(i, alert)
-                inserted = True
-                break
-        
-        if not inserted:
-            self.alert_queue.append(alert)
-    
-    def should_show_alert(self, alert):
-        """Verifica si la alerta debe mostrarse (anti-spam)"""
-        alert_key = alert.get('message', 'unknown')
-        current_time = time.time()
-        
-        if alert_key in self.last_alert_time:
-            time_since_last = current_time - self.last_alert_time[alert_key]
-            if time_since_last < ALERT_COOLDOWN:
-                return False  # Aún en cooldown
-        
-        self.last_alert_time[alert_key] = current_time
-        return True
-    
-    def start(self):
-        """Inicia el sistema de alertas"""
-        self.running = True
-        
-        while self.running:
-            if self.alert_queue:
-                alert = self.alert_queue.popleft()
-                
-                # Verificar anti-spam
-                if self.should_show_alert(alert):
-                    # Agregar al historial
-                    self.alert_history.append(alert)
-                    
-                    # Enviar al dashboard si está disponible
-                    if self.dashboard:
-                        self.dashboard.broadcast_alert(alert)
-                    
-                    print(f"[ALERTA {alert['type']}] {alert['message']}")
-            else:
-                time.sleep(0.01)  # 10ms si no hay alertas
-    
+
+    def add_alert(self, alert: dict):
+        try:
+            self.alert_queue.put(
+                PrioritizedAlert(priority=alert.get('priority', 2), timestamp=time.time(), data=alert),
+                timeout=0.001
+            )
+        except queue.Full:
+            pass
+
     def get_alert_history(self):
-        """Obtiene el historial de alertas para reportes"""
-        return self.alert_history.copy()
-    
+        return list(self.alert_history)
+
+    def start(self):
+        self.running = True
+        while self.running:
+            try:
+                alert_wrapper = self.alert_queue.get(timeout=0.1)
+                alert = alert_wrapper.data
+                msg = alert.get('message', '')
+                now = time.time()
+                last_time = self._last_alert_time.get(msg, 0)
+                if now - last_time < ALERT_COOLDOWN and self._last_alert_msg.get(msg) == msg:
+                    continue
+                self._last_alert_time[msg] = now
+                self._last_alert_msg[msg] = msg
+                self.alert_history.append(alert)
+                if self.dashboard:
+                    self.dashboard.broadcast_alert(alert)
+            except queue.Empty:
+                continue
+            except Exception as e:
+                if self.running:
+                    print(f"Alert system error: {e}")
+
     def stop(self):
-        """Detiene el sistema de alertas"""
         self.running = False
-        print(f"Alert System detenido. Total alertas: {len(self.alert_history)}")
+        print("Alert System detenido.")

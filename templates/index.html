@@ -161,6 +161,34 @@
             margin: -20px 0;
         }
         
+        /* Gear strip: order R (back) → N (start) → 1–6 (forward) */
+        .gear-strip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        .gear-strip span {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 32px;
+            height: 36px;
+            padding: 0 6px;
+            font-size: 18px;
+            font-weight: 700;
+            color: #555;
+            border-radius: 6px;
+            transition: color 0.15s, background 0.15s, box-shadow 0.15s;
+        }
+        .gear-strip span.active {
+            color: #fff;
+            background: rgba(0, 255, 255, 0.25);
+            box-shadow: 0 0 12px rgba(0, 255, 255, 0.5);
+        }
+        
         .speed-display {
             font-size: 80px;
             font-weight: 700;
@@ -253,7 +281,12 @@
             display: flex;
             flex-direction: column;
             gap: 15px;
+            overflow-y: auto;
+            max-height: 100vh;
         }
+        
+        .info-panel .grid-4 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+        .info-panel .grid-4 .info-item { margin: 4px 0; border: none; }
         
         .info-panel {
             background: rgba(0, 0, 0, 0.7);
@@ -491,6 +524,9 @@
         <!-- Center Panel - Main Display -->
         <div class="center-panel">
             <div class="gear-display" id="gear-display">N</div>
+            <div class="gear-strip" id="gear-strip" aria-label="Marchas: R, N, 1-6">
+                <span data-gear="-1">R</span><span data-gear="0" class="active">N</span><span data-gear="1">1</span><span data-gear="2">2</span><span data-gear="3">3</span><span data-gear="4">4</span><span data-gear="5">5</span><span data-gear="6">6</span>
+            </div>
             <div class="speed-display" id="speed-display">0</div>
             <div class="speed-label">km/h</div>
             
@@ -518,6 +554,90 @@
                 <div class="info-item">
                     <span class="info-label">RPM</span>
                     <span class="info-value" id="rpm-value">0</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Limiter</span>
+                    <span class="info-value" id="engine-limiter">Off</span>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Speed</h3>
+                <div class="info-item">
+                    <span class="info-label">km/h</span>
+                    <span class="info-value" id="speed-kmh">0</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">mph</span>
+                    <span class="info-value" id="speed-mph">0</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">m/s</span>
+                    <span class="info-value" id="speed-ms">0</span>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Session & Laps</h3>
+                <div class="info-item">
+                    <span class="info-label">Lap</span>
+                    <span class="info-value" id="lap-count">0</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Lap time (curr)</span>
+                    <span class="info-value" id="lap-time-curr">0.000</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Last lap</span>
+                    <span class="info-value" id="last-lap">--:--.---</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Best lap</span>
+                    <span class="info-value" id="best-lap">--:--.---</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">In pit</span>
+                    <span class="info-value" id="in-pit">No</span>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Lap analysis</h3>
+                <div class="info-item">
+                    <span class="info-label">Delta to best</span>
+                    <span class="info-value" id="delta-to-best">--</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Lap quality</span>
+                    <span class="info-value" id="lap-quality">--</span>
+                </div>
+            </div>
+            
+            <div class="info-panel">
+                <h3>Aids & G</h3>
+                <div class="info-item">
+                    <span class="info-label">ABS</span>
+                    <span class="info-value" id="abs-status">Off</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">TC</span>
+                    <span class="info-value" id="tc-status">Off</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">G vert</span>
+                    <span class="info-value" id="g-vertical">0.00</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">G horiz</span>
+                    <span class="info-value" id="g-horizontal">0.00</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">G frontal</span>
+                    <span class="info-value" id="g-frontal">0.00</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Steer</span>
+                    <span class="info-value" id="steer-value">0.00</span>
                 </div>
             </div>
             
@@ -550,22 +670,66 @@
             </div>
             
             <div class="info-panel">
-                <h3>Tire Slip</h3>
+                <h3>Tire Slip (tyre_slip)</h3>
+                <div class="grid-4">
+                    <div class="info-item"><span class="info-label">FL</span><span class="info-value" id="slip-fl">0.000</span></div>
+                    <div class="info-item"><span class="info-label">FR</span><span class="info-value" id="slip-fr">0.000</span></div>
+                    <div class="info-item"><span class="info-label">RL</span><span class="info-value" id="slip-rl">0.000</span></div>
+                    <div class="info-item"><span class="info-label">RR</span><span class="info-value" id="slip-rr">0.000</span></div>
+                </div>
+            </div>
+            <div class="info-panel">
+                <h3>Slip angle (rad)</h3>
+                <div class="grid-4">
+                    <div class="info-item"><span class="info-label">FL</span><span class="info-value" id="slip-angle-fl">0.000</span></div>
+                    <div class="info-item"><span class="info-label">FR</span><span class="info-value" id="slip-angle-fr">0.000</span></div>
+                    <div class="info-item"><span class="info-label">RL</span><span class="info-value" id="slip-angle-rl">0.000</span></div>
+                    <div class="info-item"><span class="info-label">RR</span><span class="info-value" id="slip-angle-rr">0.000</span></div>
+                </div>
+            </div>
+            <div class="info-panel">
+                <h3>Slip ratio</h3>
+                <div class="grid-4">
+                    <div class="info-item"><span class="info-label">FL</span><span class="info-value" id="slip-ratio-fl">0.000</span></div>
+                    <div class="info-item"><span class="info-label">FR</span><span class="info-value" id="slip-ratio-fr">0.000</span></div>
+                    <div class="info-item"><span class="info-label">RL</span><span class="info-value" id="slip-ratio-rl">0.000</span></div>
+                    <div class="info-item"><span class="info-label">RR</span><span class="info-value" id="slip-ratio-rr">0.000</span></div>
+                </div>
+            </div>
+            <div class="info-panel">
+                <h3>Wheel angular speed</h3>
+                <div class="grid-4">
+                    <div class="info-item"><span class="info-label">FL</span><span class="info-value" id="wheel-speed-fl">0</span></div>
+                    <div class="info-item"><span class="info-label">FR</span><span class="info-value" id="wheel-speed-fr">0</span></div>
+                    <div class="info-item"><span class="info-label">RL</span><span class="info-value" id="wheel-speed-rl">0</span></div>
+                    <div class="info-item"><span class="info-label">RR</span><span class="info-value" id="wheel-speed-rr">0</span></div>
+                </div>
+            </div>
+            <div class="info-panel">
+                <h3>Car & position</h3>
                 <div class="info-item">
-                    <span class="info-label">FL</span>
-                    <span class="info-value" id="slip-fl">0.000</span>
+                    <span class="info-label">Position %</span>
+                    <span class="info-value" id="position-norm">0</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">FR</span>
-                    <span class="info-value" id="slip-fr">0.000</span>
+                    <span class="info-label">CG height</span>
+                    <span class="info-value" id="cg-height">0</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">RL</span>
-                    <span class="info-value" id="slip-rl">0.000</span>
+                    <span class="info-label">Slope</span>
+                    <span class="info-value" id="car-slope">0</span>
                 </div>
                 <div class="info-item">
-                    <span class="info-label">RR</span>
-                    <span class="info-value" id="slip-rr">0.000</span>
+                    <span class="info-label">X</span>
+                    <span class="info-value" id="car-x">0</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Y</span>
+                    <span class="info-value" id="car-y">0</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Z</span>
+                    <span class="info-value" id="car-z">0</span>
                 </div>
             </div>
         </div>
@@ -744,11 +908,27 @@
             });
         }
         
-        // Format gear
+        function formatLapMs(ms) {
+            if (ms == null || ms <= 0) return '--:--.---';
+            const totalSec = ms / 1000;
+            const m = Math.floor(totalSec / 60);
+            const s = totalSec % 60;
+            return m + ':' + s.toFixed(3).padStart(6, '0');
+        }
+        
+        // Gear order: R → N → 1 → 2 → 3 → 4 → 5 → 6. AC sends signed: -1=R, 0=N, 1-6=gears.
         function formatGear(gear) {
-            if (gear === 0) return 'N';
-            if (gear === -1) return 'R';
-            return gear.toString();
+            const g = parseInt(gear, 10);
+            if (g === -1) return 'R';
+            if (g === 0) return 'N';
+            if (g >= 1 && g <= 6) return g.toString();
+            return 'N';
+        }
+        function updateGearStrip(gear) {
+            const g = parseInt(gear, 10);
+            document.querySelectorAll('.gear-strip span').forEach(el => {
+                el.classList.toggle('active', parseInt(el.getAttribute('data-gear'), 10) === g);
+            });
         }
         
         // Show alert
@@ -776,8 +956,9 @@
         });
         
         socket.on('telemetry_update', (data) => {
-            // Main displays
+            // Main displays (gear order: R → N → 1–6)
             document.getElementById('gear-display').textContent = formatGear(data.gear);
+            updateGearStrip(data.gear);
             document.getElementById('speed-display').textContent = Math.round(data.speed_kmh);
             
             // Tachometer
@@ -788,6 +969,12 @@
             document.getElementById('rpm-value').textContent = data.rpm;
             document.getElementById('engine-temp').textContent = Math.round(data.engine_temp) + '°';
             document.getElementById('bottom-engine-temp').textContent = Math.round(data.engine_temp) + '°';
+            document.getElementById('engine-limiter').textContent = data.engine_limiter_on ? 'On' : 'Off';
+            
+            // Speed (all units)
+            document.getElementById('speed-kmh').textContent = Math.round(data.speed_kmh || 0);
+            document.getElementById('speed-mph').textContent = (data.speed_mph != null ? data.speed_mph : 0).toFixed(1);
+            document.getElementById('speed-ms').textContent = (data.speed_ms != null ? data.speed_ms : 0).toFixed(2);
             
             // Controls
             const throttlePercent = Math.round(data.throttle * 100);
@@ -820,6 +1007,45 @@
             document.getElementById('slip-fr').textContent = data.tire_slip[1].toFixed(3);
             document.getElementById('slip-rl').textContent = data.tire_slip[2].toFixed(3);
             document.getElementById('slip-rr').textContent = data.tire_slip[3].toFixed(3);
+            
+            // Session & Laps
+            document.getElementById('lap-count').textContent = data.lap_count != null ? data.lap_count : 0;
+            document.getElementById('lap-time-curr').textContent = (data.lap_time != null ? data.lap_time : 0).toFixed(3) + ' s';
+            document.getElementById('last-lap').textContent = formatLapMs(data.last_lap_ms);
+            document.getElementById('best-lap').textContent = formatLapMs(data.best_lap_ms);
+            document.getElementById('in-pit').textContent = data.in_pit ? 'Yes' : 'No';
+            
+            // Lap analysis (how well the lap was)
+            const deltaMs = data.delta_to_best_ms;
+            const quality = data.lap_quality_pct;
+            document.getElementById('delta-to-best').textContent = (deltaMs != null) ? ((deltaMs >= 0 ? '+' : '') + (deltaMs / 1000).toFixed(3) + ' s') : '--';
+            document.getElementById('lap-quality').textContent = (quality != null) ? (quality.toFixed(1) + '%') : '--';
+            
+            // Aids & G
+            document.getElementById('abs-status').textContent = data.abs_in_action ? 'Active' : (data.abs_enabled ? 'On' : 'Off');
+            document.getElementById('tc-status').textContent = data.tc_in_action ? 'Active' : (data.tc_enabled ? 'On' : 'Off');
+            document.getElementById('g-vertical').textContent = (data.acc_g_vertical != null ? data.acc_g_vertical : 0).toFixed(2);
+            document.getElementById('g-horizontal').textContent = (data.acc_g_horizontal != null ? data.acc_g_horizontal : 0).toFixed(2);
+            document.getElementById('g-frontal').textContent = (data.acc_g_frontal != null ? data.acc_g_frontal : 0).toFixed(2);
+            document.getElementById('steer-value').textContent = (data.steer != null ? data.steer : data.steering_angle != null ? data.steering_angle : 0).toFixed(2);
+            
+            // Slip angle (4 wheels)
+            const slipAngle = data.slip_angle || [0,0,0,0];
+            ['fl','fr','rl','rr'].forEach((id, i) => { document.getElementById('slip-angle-' + id).textContent = (slipAngle[i] != null ? slipAngle[i] : 0).toFixed(3); });
+            // Slip ratio (4 wheels)
+            const slipRatio = data.slip_ratio || [0,0,0,0];
+            ['fl','fr','rl','rr'].forEach((id, i) => { document.getElementById('slip-ratio-' + id).textContent = (slipRatio[i] != null ? slipRatio[i] : 0).toFixed(3); });
+            // Wheel angular speed (4 wheels)
+            const wheelSpeed = data.wheel_angular_speed || [0,0,0,0];
+            ['fl','fr','rl','rr'].forEach((id, i) => { document.getElementById('wheel-speed-' + id).textContent = (wheelSpeed[i] != null ? wheelSpeed[i] : 0).toFixed(1); });
+            // Car & position
+            document.getElementById('position-norm').textContent = ((data.normalized_pos != null ? data.normalized_pos : 0) * 100).toFixed(1) + '%';
+            document.getElementById('cg-height').textContent = (data.cg_height != null ? data.cg_height : 0).toFixed(3);
+            document.getElementById('car-slope').textContent = (data.car_slope != null ? data.car_slope : 0).toFixed(3);
+            const coords = data.car_coordinates || [0,0,0];
+            document.getElementById('car-x').textContent = (coords[0] != null ? coords[0] : 0).toFixed(1);
+            document.getElementById('car-y').textContent = (coords[1] != null ? coords[1] : 0).toFixed(1);
+            document.getElementById('car-z').textContent = (coords[2] != null ? coords[2] : 0).toFixed(1);
         });
         
         socket.on('alert', (alert) => {

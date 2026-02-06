@@ -1,17 +1,11 @@
 """
-Configuración del sistema de telemetría en tiempo real
+Configuración del sistema de telemetría en tiempo real.
+Mismo método de conexión que el proyecto Java (assetto-corsa): cliente UDP, handshake a host:9996.
 """
 
-# Configuración UDP - NECESITA SER CONFIGURADO
-UDP_HOST = "127.0.0.1"  # IP donde escuchar (localhost por defecto)
-UDP_PORT = 9996  # Puerto UDP - CONFIRMAR CON EL USUARIO
-
-# Formato del paquete UDP de Assetto Corsa
-# Formato: '<ii5f4f4fff' = 68 bytes (verificado con struct.calcsize)
-# Estructura: 2 int32 + 5 float + 4 float (frenos) + 4 float (neumáticos) + 3 float
-# Total: 18 valores, pero Python calcula 68 bytes (puede haber padding)
-PACKET_FORMAT = '<ii5f4f4fff'
-PACKET_SIZE = 68  # bytes (verificado)
+# Assetto Corsa: como en Java, nos conectamos al juego en este host:puerto (gameHost:9996)
+AC_GAME_HOST = "127.0.0.1"
+AC_GAME_PORT = 9996
 
 # Configuración de deadlines (ms)
 HARD_RT_DEADLINE = 16  # Deadline para componentes críticos

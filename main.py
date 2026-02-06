@@ -8,49 +8,45 @@ import signal
 import sys
 import time
 from datetime import datetime
-from udp_listener import UDPListener
+from udp_listener import ACListener
 from parser import TelemetryParser
 from rule_engine import RuleEngine
 from alert_system import AlertSystem
 from dashboard import Dashboard
 from report_generator import ReportGenerator
-from config import *
+from config import AC_GAME_HOST, AC_GAME_PORT, DASHBOARD_HOST, DASHBOARD_PORT
 
 class TelemetrySystem:
-    """Sistema principal de telemetría"""
+    """Sistema principal de telemetría (conexión a Assetto Corsa como en el proyecto Java)."""
     
     def __init__(self):
         self.running = False
         self.threads = []
         self.start_time = None
         
-        # Componentes del sistema
         self.alert_system = AlertSystem()
         self.rule_engine = RuleEngine(self.alert_system)
         self.parser = TelemetryParser(self.rule_engine)
-        self.udp_listener = UDPListener(self.parser)
+        self.ac_listener = ACListener(self.parser)
         self.dashboard = Dashboard(self.alert_system)
         self.report_generator = ReportGenerator()
         
-        # Conectar componentes
-        self.parser.set_udp_listener(self.udp_listener)
+        self.parser.set_udp_listener(self.ac_listener)
         self.alert_system.set_dashboard(self.dashboard)
         self.rule_engine.set_dashboard(self.dashboard)
         
     def start(self):
         """Inicia todos los componentes del sistema"""
-        print("Iniciando sistema de telemetría en tiempo real...")
-        print(f"Escuchando en {UDP_HOST}:{UDP_PORT}")
-        print(f"Dashboard disponible en http://{DASHBOARD_HOST}:{DASHBOARD_PORT}")
+        print("Sistema de telemetría en tiempo real - Assetto Corsa")
+        print(f"Conexión: {AC_GAME_HOST}:{AC_GAME_PORT}")
+        print(f"Dashboard: http://{DASHBOARD_HOST}:{DASHBOARD_PORT}")
         
         self.running = True
         self.start_time = datetime.now()
         
-        # Iniciar componentes en orden de prioridad
-        # 1. UDP Listener (prioridad más alta)
-        udp_thread = threading.Thread(target=self.udp_listener.start, daemon=True)
-        udp_thread.start()
-        self.threads.append(udp_thread)
+        listener_thread = threading.Thread(target=self.ac_listener.start, daemon=True)
+        listener_thread.start()
+        self.threads.append(listener_thread)
         
         # 2. Parser
         parser_thread = threading.Thread(target=self.parser.start, daemon=True)
@@ -82,7 +78,7 @@ class TelemetrySystem:
         end_time = datetime.now()
         
         # Detener componentes
-        self.udp_listener.stop()
+        self.ac_listener.stop()
         self.parser.stop()
         self.rule_engine.stop()
         self.alert_system.stop()
@@ -92,7 +88,7 @@ class TelemetrySystem:
         if self.start_time:
             print("\nGenerando reporte de sesión...")
             alerts = self.alert_system.get_alert_history()
-            total_packets = self.udp_listener.packet_count
+            total_packets = self.ac_listener.packet_count
             
             session_id = self.report_generator.save_session(
                 self.start_time, end_time, total_packets, alerts
