@@ -14,6 +14,7 @@ from rule_engine import RuleEngine
 from alert_system import AlertSystem
 from dashboard import Dashboard
 from report_generator import ReportGenerator
+from sync_primitives import Semaphore
 from config import AC_GAME_HOST, AC_GAME_PORT, DASHBOARD_HOST, DASHBOARD_PORT
 
 class TelemetrySystem:
@@ -30,6 +31,9 @@ class TelemetrySystem:
         self.ac_listener = ACListener(self.parser)
         self.dashboard = Dashboard(self.alert_system)
         self.report_generator = ReportGenerator()
+        
+        # Semáforo binario (mutex) para acceso exclusivo al reporte y a la BD
+        self.mutex_db = Semaphore(initial=1)
         
         self.parser.set_udp_listener(self.ac_listener)
         self.alert_system.set_dashboard(self.dashboard)
@@ -84,24 +88,28 @@ class TelemetrySystem:
         self.alert_system.stop()
         self.dashboard.stop()
         
-        # Generar reporte de sesión
+        # Generar reporte de sesión (acceso exclusivo con semáforo)
         if self.start_time:
             print("\nGenerando reporte de sesión...")
-            alerts = self.alert_system.get_alert_history()
-            total_packets = self.ac_listener.packet_count
-            
-            session_id = self.report_generator.save_session(
-                self.start_time, end_time, total_packets, alerts
-            )
-            
-            report = self.report_generator.generate_report(session_id)
-            report_file = self.report_generator.save_report_to_file(session_id)
-            
-            print(f"✓ Reporte guardado en: {report_file}")
-            print(f"  Duración: {report['duration_formatted']}")
-            print(f"  Paquetes procesados: {report['total_packets']}")
-            print(f"  Alertas generadas: {report['total_alerts']}")
-        
+            self.mutex_db.wait()
+            try:
+                alerts = self.alert_system.get_alert_history()
+                total_packets = self.ac_listener.packet_count
+
+                session_id = self.report_generator.save_session(
+                    self.start_time, end_time, total_packets, alerts
+                )
+
+                report = self.report_generator.generate_report(session_id)
+                report_file = self.report_generator.save_report_to_file(session_id)
+
+                print(f"✓ Reporte guardado en: {report_file}")
+                print(f"  Duración: {report['duration_formatted']}")
+                print(f"  Paquetes procesados: {report['total_packets']}")
+                print(f"  Alertas generadas: {report['total_alerts']}")
+            finally:
+                self.mutex_db.post()
+
         print("Sistema detenido.")
 
 def signal_handler(sig, frame):
